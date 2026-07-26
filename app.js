@@ -70,6 +70,9 @@ const state = {
   products: [],
 };
 
+let selectedImageData = null;
+const maxImageBytes = 1.5 * 1024 * 1024;
+
 const cartStorageKey = "catalogo-roupas-cart";
 const productsStorageKey = "catalogo-roupas-products";
 
@@ -96,7 +99,13 @@ function loadProducts() {
 }
 
 function saveProducts() {
-  localStorage.setItem(productsStorageKey, JSON.stringify(state.products));
+  try {
+    localStorage.setItem(productsStorageKey, JSON.stringify(state.products));
+  } catch (_error) {
+    alert(
+      "Não foi possível salvar: o armazenamento do navegador está cheio. Use fotos menores ou remova produtos antigos."
+    );
+  }
 }
 
 function formatCurrency(value) {
@@ -165,7 +174,7 @@ function renderProducts() {
     card.className = "product-card";
 
     const image = document.createElement("img");
-    image.src = buildPlaceholderSvg(product.name, product.color);
+    image.src = product.image || buildPlaceholderSvg(product.name, product.color);
     image.alt = product.name;
 
     const info = document.createElement("div");
@@ -253,7 +262,7 @@ function renderCart() {
   const itemsMarkup = cartItems
     .map((item) => `
       <div class="cart-item">
-        <img src="${buildPlaceholderSvg(item.product.name, item.product.color)}" alt="${escapeHtml(item.product.name)}" />
+        <img src="${item.product.image || buildPlaceholderSvg(item.product.name, item.product.color)}" alt="${escapeHtml(item.product.name)}" />
         <div class="cart-item-body">
           <div class="cart-item-top">
             <strong>${escapeHtml(item.product.name)}</strong>
@@ -343,8 +352,11 @@ function renderAdminProductList() {
       (product) => `
       <div class="admin-product-item">
         <div class="admin-product-info">
-          <strong>${escapeHtml(product.name)}</strong>
-          <span>${escapeHtml(product.category)} • ${formatCurrency(product.price)} • ${escapeHtml(product.sizeInfo)}</span>
+          <img class="admin-product-thumb" src="${product.image || buildPlaceholderSvg(product.name, product.color)}" alt="" />
+          <div>
+            <strong>${escapeHtml(product.name)}</strong>
+            <span>${escapeHtml(product.category)} • ${formatCurrency(product.price)} • ${escapeHtml(product.sizeInfo)}</span>
+          </div>
         </div>
         <div class="admin-product-actions">
           <button class="btn btn-secondary admin-edit" data-id="${product.id}" type="button">Editar</button>
@@ -363,6 +375,9 @@ function clearProductForm() {
   document.getElementById("product-category").value = "";
   document.getElementById("product-color").value = "#c3b0d4";
   document.getElementById("product-description").value = "";
+  document.getElementById("product-image").value = "";
+  document.getElementById("product-image-preview").innerHTML = "";
+  selectedImageData = null;
   state.editProductId = null;
 }
 
@@ -373,6 +388,11 @@ function fillProductForm(product) {
   document.getElementById("product-category").value = product.category;
   document.getElementById("product-color").value = product.color;
   document.getElementById("product-description").value = product.description;
+  document.getElementById("product-image").value = "";
+  selectedImageData = product.image || null;
+  document.getElementById("product-image-preview").innerHTML = selectedImageData
+    ? `<img src="${selectedImageData}" alt="Pré-visualização" />`
+    : "";
   state.editProductId = product.id;
 }
 
@@ -408,6 +428,7 @@ function saveProductForm() {
     product.sizeInfo = sizeInfo;
     product.category = category;
     product.color = color;
+    product.image = selectedImageData;
   } else {
     const nextId = state.products.reduce((max, item) => Math.max(max, item.id), 0) + 1;
     state.products.push({
@@ -418,6 +439,7 @@ function saveProductForm() {
       sizeInfo,
       category,
       color,
+      image: selectedImageData,
     });
   }
 
@@ -432,6 +454,32 @@ function bindAdminEvents() {
   const adminLogout = document.getElementById("admin-logout");
   const adminLoginButton = document.getElementById("admin-login-button");
   const productSave = document.getElementById("product-save");
+  const productImageInput = document.getElementById("product-image");
+  const productImagePreview = document.getElementById("product-image-preview");
+
+  productImageInput.addEventListener("change", () => {
+    const file = productImageInput.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Selecione um arquivo de imagem válido.");
+      productImageInput.value = "";
+      return;
+    }
+
+    if (file.size > maxImageBytes) {
+      alert("Imagem muito grande. Escolha uma foto de até 1,5 MB.");
+      productImageInput.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      selectedImageData = reader.result;
+      productImagePreview.innerHTML = `<img src="${selectedImageData}" alt="Pré-visualização" />`;
+    };
+    reader.readAsDataURL(file);
+  });
 
   if (window.location.hash === "#admin") {
     showAdminPage();

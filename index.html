@@ -112,6 +112,12 @@
                   <label for="product-description">Descrição</label>
                   <input id="product-description" type="text" placeholder="Descrição curta" maxlength="200" />
                 </div>
+                <div class="form-group form-group-full">
+                  <label for="product-image">Foto do produto</label>
+                  <input id="product-image" type="file" accept="image/*" />
+                  <p class="field-hint">JPG ou PNG, até 1,5 MB. Se não escolher nenhuma, um card colorido é usado no lugar.</p>
+                  <div id="product-image-preview" class="image-preview"></div>
+                </div>
               </div>
               <button class="btn btn-primary btn-block" id="product-save" type="button">Salvar produto</button>
             </div>
