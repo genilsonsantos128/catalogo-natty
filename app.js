@@ -103,12 +103,21 @@ function formatCurrency(value) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function buildPlaceholderSvg(label, color) {
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
-      <rect width="800" height="1000" rx="40" fill="${color}" />
+      <rect width="800" height="1000" rx="40" fill="${escapeHtml(color)}" />
       <rect x="120" y="120" width="560" height="760" rx="28" fill="rgba(255,255,255,0.18)" />
-      <text x="400" y="490" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" fill="white">${label}</text>
+      <text x="400" y="490" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" fill="white">${escapeHtml(label)}</text>
     </svg>`;
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
@@ -163,9 +172,9 @@ function renderProducts() {
     info.className = "product-info";
 
     info.innerHTML = `
-      <div class="product-name">${product.name}</div>
-      <div class="product-meta">${product.description}</div>
-      <div class="product-meta">Tamanhos: ${product.sizeInfo}</div>
+      <div class="product-name">${escapeHtml(product.name)}</div>
+      <div class="product-meta">${escapeHtml(product.description)}</div>
+      <div class="product-meta">Tamanhos: ${escapeHtml(product.sizeInfo)}</div>
       <div class="product-price">${formatCurrency(product.price)}</div>
     `;
 
@@ -244,10 +253,10 @@ function renderCart() {
   const itemsMarkup = cartItems
     .map((item) => `
       <div class="cart-item">
-        <img src="${buildPlaceholderSvg(item.product.name, item.product.color)}" alt="${item.product.name}" />
+        <img src="${buildPlaceholderSvg(item.product.name, item.product.color)}" alt="${escapeHtml(item.product.name)}" />
         <div class="cart-item-body">
           <div class="cart-item-top">
-            <strong>${item.product.name}</strong>
+            <strong>${escapeHtml(item.product.name)}</strong>
             <span>${formatCurrency(item.product.price * item.qty)}</span>
           </div>
           <div class="qty-row">
@@ -334,8 +343,8 @@ function renderAdminProductList() {
       (product) => `
       <div class="admin-product-item">
         <div class="admin-product-info">
-          <strong>${product.name}</strong>
-          <span>${product.category} • ${formatCurrency(product.price)} • ${product.sizeInfo}</span>
+          <strong>${escapeHtml(product.name)}</strong>
+          <span>${escapeHtml(product.category)} • ${formatCurrency(product.price)} • ${escapeHtml(product.sizeInfo)}</span>
         </div>
         <div class="admin-product-actions">
           <button class="btn btn-secondary admin-edit" data-id="${product.id}" type="button">Editar</button>
@@ -375,8 +384,18 @@ function saveProductForm() {
   const color = document.getElementById("product-color").value;
   const description = document.getElementById("product-description").value.trim();
 
-  if (!name || !description || !sizeInfo || !category || !price || price <= 0) {
+  if (!name || !description || !sizeInfo || !category || !Number.isFinite(price) || price <= 0) {
     alert("Preencha todos os campos do produto corretamente.");
+    return;
+  }
+
+  if (name.length > 80 || category.length > 40 || sizeInfo.length > 40 || description.length > 200) {
+    alert("Um dos campos passou do tamanho máximo permitido.");
+    return;
+  }
+
+  if (price > 100000) {
+    alert("Preço acima do limite permitido.");
     return;
   }
 
@@ -409,17 +428,17 @@ function saveProductForm() {
 }
 
 function bindAdminEvents() {
-  const adminToggle = document.getElementById("admin-toggle");
   const adminBack = document.getElementById("admin-back");
   const adminLogout = document.getElementById("admin-logout");
   const adminLoginButton = document.getElementById("admin-login-button");
   const productSave = document.getElementById("product-save");
 
-  adminToggle.addEventListener("click", () => {
+  if (window.location.hash === "#admin") {
     showAdminPage();
-  });
+  }
 
   adminBack.addEventListener("click", () => {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
     showCatalogPage();
   });
 
